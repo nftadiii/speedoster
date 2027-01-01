@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Speedoster — a minimalist typing speed test. Measure your WPM and accuracy.">
+    <title>Speedoster — Typing Speed Test</title>
+
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body>
+    <!-- ============ NAVBAR ============ -->
+    <header class="navbar">
+        <nav class="navbar__inner" aria-label="Main navigation">
+            <a class="navbar__logo" href="#home" aria-label="Speedoster home">
+                <span class="navbar__logo-mark" aria-hidden="true">⚡</span>
+                <span class="navbar__logo-text">Speedoster</span>
+            </a>
+
+            <ul class="navbar__links">
+                <li><a href="#home" class="navbar__link" data-nav="home">Home</a></li>
+                <li><a href="#about" class="navbar__link" data-nav="about">About</a></li>
+                <li><a href="#settings" class="navbar__link" data-nav="settings">Settings</a></li>
+            </ul>
+
+            <button type="button" id="theme-toggle" class="navbar__theme-btn" aria-label="Toggle light and dark theme"
+                aria-pressed="false" title="Toggle theme">
+                <span class="navbar__theme-icon" aria-hidden="true">🌙</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- ============ MAIN ============ -->
+    <main id="main">
+
+        <!-- ---------- HOME / TYPING VIEW ---------- -->
+        <section id="home" class="view view--active" aria-labelledby="home-heading">
+            <h1 id="home-heading" class="visually-hidden">Speedoster typing speed test</h1>
+
+            <!-- Controls row -->
+            <div class="controls" role="group" aria-label="Test controls">
+                <div class="controls__durations" role="group" aria-label="Test duration in seconds">
+                    <button type="button" class="duration-btn" data-duration="15">15s</button>
+                    <button type="button" class="duration-btn" data-duration="30">30s</button>
+                    <button type="button" class="duration-btn is-active" data-duration="60"
+                        aria-pressed="true">60s</button>
+                    <button type="button" class="duration-btn" data-duration="120">120s</button>
+                </div>
+
+                <button type="button" id="restart-btn" class="btn btn--ghost" title="Restart test">
+                    ↻ Restart
+                </button>
+            </div>
+
+            <!-- Live stats strip -->
+            <div class="stats" aria-live="polite">
+                <div class="stat">
+                    <span class="stat__label">Time</span>
+                    <span class="stat__value" id="stat-time">60</span>
+                </div>
+                <div class="stat">
+                    <span class="stat__label">WPM</span>
+                    <span class="stat__value" id="stat-wpm">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat__label">Accuracy</span>
+                    <span class="stat__value" id="stat-accuracy">100%</span>
+                </div>
+            </div>
+
+            <!-- Typing area -->
+            <div class="typing-area">
+                <div id="passage" class="passage" role="textbox" aria-readonly="true"
+                    aria-label="Typing passage. Start typing to begin the test." tabindex="0"></div>
+
+                <input type="text" id="typing-input" class="typing-input" aria-label="Typing input" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" />
+            </div>
+
+            <p class="hint" id="typing-hint">
+                Start typing to begin · <kbd>Esc</kbd> to restart
+            </p>
+        </section>
+
+        <!-- ---------- RESULTS VIEW ---------- -->
+        <section id="results" class="view" aria-labelledby="results-heading" hidden>
+            <h2 id="results-heading" class="results__title">Test Complete</h2>
+
+            <div class="results__grid">
+                <div class="result-card result-card--primary">
+                    <span class="result-card__label">WPM</span>
+                    <span class="result-card__value" id="result-wpm">0</span>
+                    <span class="result-card__badge" id="result-pb" hidden>New Personal Best!</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Accuracy</span>
+                    <span class="result-card__value" id="result-accuracy">0%</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Gross WPM</span>
+                    <span class="result-card__value" id="result-gross">0</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Net WPM</span>
+                    <span class="result-card__value" id="result-net">0</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Correct chars</span>
+                    <span class="result-card__value" id="result-correct">0</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Incorrect chars</span>
+                    <span class="result-card__value" id="result-incorrect">0</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Duration</span>
+                    <span class="result-card__value" id="result-duration">0s</span>
+                </div>
+
+                <div class="result-card">
+                    <span class="result-card__label">Personal Best</span>
+                    <span class="result-card__value" id="result-best">—</span>
+                </div>
+            </div>
+
+            <div class="results__actions">
+                <button type="button" id="try-again-btn" class="btn btn--primary">Try Again</button>
+                <button type="button" id="results-restart-btn" class="btn btn--ghost">Restart</button>
+            </div>
+        </section>
+
+        <!-- ---------- ABOUT VIEW ---------- -->
+        <section id="about" class="view" aria-labelledby="about-heading" hidden>
+            <h2 id="about-heading" class="view__title">About Speedoster</h2>
+            <p class="view__text">
+                Speedoster is a minimalist typing speed test built with HTML, CSS, and
+                Vanilla JavaScript. It measures your words per minute (WPM) and accuracy
+                in real time, and saves your personal best locally in your browser.
+            </p>
+            <p class="view__text">
+                <strong>WPM formula:</strong> (correct characters ÷ 5) ÷ elapsed minutes.
+            </p>
+            <p class="view__text">
+                No accounts, no tracking, no backend. Everything runs in your browser.
+            </p>
+        </section>
+
+        <!-- ---------- SETTINGS VIEW ---------- -->
+        <section id="settings" class="view" aria-labelledby="settings-heading" hidden>
+            <h2 id="settings-heading" class="view__title">Settings</h2>
+
+            <div class="settings__row">
+                <label for="setting-duration" class="settings__label">Preferred duration</label>
+                <select id="setting-duration" class="settings__select">
+                    <option value="15">15 seconds</option>
+                    <option value="30">30 seconds</option>
+                    <option value="60" selected>60 seconds</option>
+                    <option value="120">120 seconds</option>
+                </select>
+            </div>
+
+            <div class="settings__row">
+                <label for="setting-theme" class="settings__label">Theme</label>
+                <select id="setting-theme" class="settings__select">
+                    <option value="dark" selected>Dark</option>
+                    <option value="light">Light</option>
+                </select>
+            </div>
+
+            <div class="settings__row">
+                <span class="settings__label">Personal best</span>
+                <span id="setting-best" class="settings__value">—</span>
+            </div>
+
+            <button type="button" id="clear-storage-btn" class="btn btn--ghost">
+                Reset saved data
+            </button>
+        </section>
+    </main>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="footer">
+        <p class="footer__line">
+            <strong>Speedoster</strong> · Typing speed test
+        </p>
+        <p class="footer__line footer__line--muted">
+            Built with HTML, CSS, and Vanilla JavaScript
+        </p>
+    </footer>
+
+    <!-- ES module entry point -->
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
