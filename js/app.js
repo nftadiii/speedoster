@@ -1,15 +1,3 @@
-/**
- * app.js — Entry point and wiring layer for Speedoster.
- *
- * Responsibilities:
- *  - Instantiate Timer, TypingEngine, ResultsPanel
- *  - Restore saved theme + duration on load
- *  - Wire duration buttons, restart, theme toggle, nav router
- *  - Bridge TypingEngine stats + Timer ticks → live display
- *  - On finish: compute results, show results view, lock input
- *  - Handle Esc-to-restart, Try Again, Settings controls
- */
-
 import {
     getBestWpm,
     getDuration,
@@ -23,13 +11,13 @@ import { Timer } from "./timer.js";
 import { buildResult, ResultsPanel, calcWpm, calcAccuracy } from "./results.js";
 
 /* ---------- DOM references ---------- */
-
 const $ = (sel) => document.querySelector(sel);
 
 const homeView = $("#home");
 const resultsView = $("#results");
 const aboutView = $("#about");
 const settingsView = $("#settings");
+const comingSoonView = $("#coming-soon");
 
 const statTimeEl = $("#stat-time");
 const statWpmEl = $("#stat-wpm");
@@ -40,33 +28,49 @@ const tryAgainBtn = $("#try-again-btn");
 const resultsRestartBtn = $("#results-restart-btn");
 
 const themeToggleBtn = $("#theme-toggle");
-const themeIconEl = themeToggleBtn?.querySelector(".navbar__theme-icon");
 
 const durationBtns = Array.from(document.querySelectorAll(".duration-btn"));
 const navLinks = Array.from(document.querySelectorAll(".navbar__link"));
 
+const difficultySelect = $("#difficulty-select");
+const modeSelect = $("#mode-select");
+
+const controlsToggle = $("#controls-toggle");
+const controlsPanel = $("#controls-panel");
+
 const settingsDurationEl = $("#setting-duration");
 const settingsThemeEl = $("#setting-theme");
+const settingsDifficultyEl = $("#setting-difficulty");
+const settingsModeEl = $("#setting-mode");
 const settingsBestEl = $("#setting-best");
 const clearStorageBtn = $("#clear-storage-btn");
 
-/* ---------- state ---------- */
+/* Hamburger menu refs — match the HTML ids */
+const menuToggle = $("#menuToggle");
+const navLinksEl = $("#navLinks");
 
-let currentDuration = getDuration(); // seconds
+/* ---------- state ---------- */
+let currentDuration = getDuration();
+let currentDifficulty = "easy";
+let currentMode = "words";
 let timer = null;
 let engine = null;
 let resultsPanel = null;
 
-/* ---------- theme ---------- */
+/* ---------- hamburger menu ---------- */
+function setNavMenuOpen(open) {
+    if (!menuToggle || !navLinksEl) return;
+    menuToggle.classList.toggle("is-open", open);
+    navLinksEl.classList.toggle("is-open", open);
+    menuToggle.setAttribute("aria-expanded", String(open));
+}
 
+/* ---------- theme ---------- */
 function applyTheme(theme) {
     const valid = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", valid);
     if (themeToggleBtn) {
         themeToggleBtn.setAttribute("aria-pressed", String(valid === "light"));
-    }
-    if (themeIconEl) {
-        themeIconEl.textContent = valid === "light" ? "☀️" : "🌙";
     }
     if (settingsThemeEl) settingsThemeEl.value = valid;
 }
@@ -78,7 +82,6 @@ function toggleTheme() {
 }
 
 /* ---------- duration ---------- */
-
 function applyDuration(seconds) {
     currentDuration = seconds;
     durationBtns.forEach((btn) => {
@@ -87,13 +90,38 @@ function applyDuration(seconds) {
         btn.setAttribute("aria-pressed", String(isActive));
     });
     if (settingsDurationEl) settingsDurationEl.value = String(seconds);
-    // Show full duration in the time stat immediately
     if (statTimeEl) statTimeEl.textContent = String(seconds);
 }
 
-/* ---------- live stats display ---------- */
+/* ---------- difficulty & mode ---------- */
+const VALID_DIFFICULTIES = ["easy", "medium", "hard"];
+const VALID_MODES = ["words", "words+signs", "words+signs+numbers", "words+numbers"];
 
+function applyDifficulty(difficulty) {
+    const valid = VALID_DIFFICULTIES.includes(difficulty) ? difficulty : "easy";
+    currentDifficulty = valid;
+    if (difficultySelect) difficultySelect.value = valid;
+    if (settingsDifficultyEl) settingsDifficultyEl.value = valid;
+}
+
+function applyMode(mode) {
+    const valid = VALID_MODES.includes(mode) ? mode : "words";
+    currentMode = valid;
+    if (modeSelect) modeSelect.value = valid;
+    if (settingsModeEl) settingsModeEl.value = valid;
+}
+
+/* ---------- live stats display ---------- */
 function updateLiveStats(stats, elapsedSec) {
+    if (elapsedSec < 2) {
+        if (statWpmEl) statWpmEl.textContent = "0";
+        if (statAccuracyEl) {
+            const acc = Math.round(calcAccuracy(stats.correct, stats.totalTyped));
+            statAccuracyEl.textContent = `${acc}%`;
+        }
+        return;
+    }
+
     const wpm = Math.round(calcWpm(stats.correct, elapsedSec));
     const acc = Math.round(calcAccuracy(stats.correct, stats.totalTyped));
 
@@ -101,13 +129,20 @@ function updateLiveStats(stats, elapsedSec) {
     if (statAccuracyEl) statAccuracyEl.textContent = `${acc}%`;
 }
 
-/* ---------- view router ---------- */
+/* ---------- controls panel ---------- */
+function setControlsPanelOpen(open) {
+    if (!controlsPanel || !controlsToggle) return;
+    controlsPanel.classList.toggle("is-open", open);
+    controlsToggle.setAttribute("aria-expanded", String(open));
+}
 
+/* ---------- view router ---------- */
 const VIEWS = {
     home: homeView,
     results: resultsView,
     about: aboutView,
     settings: settingsView,
+    "coming-soon": comingSoonView,
 };
 
 function showView(name) {
@@ -123,7 +158,6 @@ function showView(name) {
     });
 
     if (name === "home") {
-        // Focus typing input so the user can start immediately
         engine?.focus();
     }
     if (name === "settings") {
@@ -132,12 +166,11 @@ function showView(name) {
 }
 
 /* ---------- test lifecycle ---------- */
-
 function resetTest() {
     timer?.reset();
     resultsPanel?.clear();
 
-    // Reload a fresh random passage and reset stats display
+    engine?.setGenerationOptions(currentDifficulty, currentMode);
     engine?.unlock();
     engine?.loadPassage();
 
@@ -150,37 +183,26 @@ function resetTest() {
 }
 
 function finishTest() {
-    // Guard: only finish once
     if (!timer || !engine) return;
-    if (timer.isFinished === false && timer.isRunning === false) {
-        // already handled
-        return;
-    }
+    if (timer.isFinished === false && timer.isRunning === false) return;
 
-    const elapsedSec = timer.isFinished
-        ? timer.getElapsed()
-        : timer.stop();
-
+    const elapsedSec = timer.isFinished ? timer.getElapsed() : timer.stop();
     const stats = engine.getStats();
     const result = buildResult(stats, elapsedSec);
 
     engine.lock();
-
     resultsPanel.render(result);
     showView("results");
 }
 
 /* ---------- timer callbacks ---------- */
-
 function handleTick(remainingSec, elapsedSec) {
     if (statTimeEl) statTimeEl.textContent = String(Math.ceil(remainingSec));
-
     const stats = engine.getStats();
     updateLiveStats(stats, elapsedSec);
 }
 
 function handleFinish(elapsedSec) {
-    // Called by Timer when countdown hits zero
     const stats = engine.getStats();
     const result = buildResult(stats, elapsedSec);
 
@@ -190,38 +212,30 @@ function handleFinish(elapsedSec) {
 }
 
 /* ---------- engine callbacks ---------- */
-
 function handleFirstKey() {
-    // Start the timer on the first keystroke
-    if (timer && !timer.isRunning) {
-        timer.start(currentDuration);
-    }
+    if (timer && !timer.isRunning) timer.start(currentDuration);
 }
 
 function handleComplete() {
-    // User typed the whole passage before time ran out
-    if (timer && timer.isRunning) {
-        timer.stop();
-    }
+    if (timer && timer.isRunning) timer.stop();
     finishTest();
 }
 
 function handleStats(stats) {
-    // Update live display only while running; otherwise show initial state
     if (timer && timer.isRunning) {
         updateLiveStats(stats, timer.getElapsed());
     } else if (!timer || (!timer.isRunning && !timer.isFinished)) {
-        // Before the first keystroke — show clean initial values
         if (statWpmEl) statWpmEl.textContent = "0";
         if (statAccuracyEl) statAccuracyEl.textContent = "100%";
     }
 }
 
 /* ---------- settings view ---------- */
-
 function refreshSettingsView() {
     if (settingsDurationEl) settingsDurationEl.value = String(currentDuration);
     if (settingsThemeEl) settingsThemeEl.value = getTheme();
+    if (settingsDifficultyEl) settingsDifficultyEl.value = currentDifficulty;
+    if (settingsModeEl) settingsModeEl.value = currentMode;
     if (settingsBestEl) {
         const best = getBestWpm();
         settingsBestEl.textContent = best > 0 ? `${best} WPM` : "—";
@@ -229,7 +243,6 @@ function refreshSettingsView() {
 }
 
 /* ---------- event bindings ---------- */
-
 function bindEvents() {
     // Duration buttons
     durationBtns.forEach((btn) => {
@@ -242,36 +255,62 @@ function bindEvents() {
         });
     });
 
-    // Restart button (home view)
-    restartBtn?.addEventListener("click", resetTest);
+    // Hamburger menu toggle — bound ONCE, not inside the duration loop
+    menuToggle?.addEventListener("click", () => {
+        const isOpen = navLinksEl?.classList.contains("is-open");
+        setNavMenuOpen(!isOpen);
+    });
 
-    // Results view buttons
+    // Close menu when clicking outside
+    document.addEventListener("click", (event) => {
+        if (!navLinksEl || !menuToggle) return;
+        if (!navLinksEl.classList.contains("is-open")) return;
+        if (navLinksEl.contains(event.target)) return;
+        if (menuToggle.contains(event.target)) return;
+        setNavMenuOpen(false);
+    });
+
+    // Difficulty & mode selects
+    difficultySelect?.addEventListener("change", () => {
+        applyDifficulty(difficultySelect.value);
+        resetTest();
+    });
+
+    modeSelect?.addEventListener("change", () => {
+        applyMode(modeSelect.value);
+        resetTest();
+    });
+
+    // Controls panel toggle
+    controlsToggle?.addEventListener("click", () => {
+        const isOpen = controlsPanel?.classList.contains("is-open");
+        setControlsPanelOpen(!isOpen);
+    });
+
+    // Restart buttons
+    restartBtn?.addEventListener("click", resetTest);
     tryAgainBtn?.addEventListener("click", resetTest);
     resultsRestartBtn?.addEventListener("click", resetTest);
 
     // Theme toggle
     themeToggleBtn?.addEventListener("click", toggleTheme);
 
-    // Navigation links (hash-based, but we also intercept clicks)
+    // Nav links — navigate AND close menu
     navLinks.forEach((link) => {
         link.addEventListener("click", (event) => {
             event.preventDefault();
             const target = link.dataset.nav;
             if (target && VIEWS[target]) {
-                if (target === "home") {
-                    resetTest();
-                } else {
-                    showView(target);
-                }
+                if (target === "home") resetTest();
+                else showView(target);
+                setNavMenuOpen(false);
             }
         });
     });
 
-    // Esc to restart while on home view
+    // Esc to restart
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !homeView.hidden) {
-            resetTest();
-        }
+        if (event.key === "Escape" && !homeView.hidden) resetTest();
     });
 
     // Clicking the passage focuses the hidden input
@@ -292,10 +331,24 @@ function bindEvents() {
         applyTheme(theme);
     });
 
+    settingsDifficultyEl?.addEventListener("change", () => {
+        applyDifficulty(settingsDifficultyEl.value);
+        resetTest();
+        showView("settings");
+    });
+
+    settingsModeEl?.addEventListener("change", () => {
+        applyMode(settingsModeEl.value);
+        resetTest();
+        showView("settings");
+    });
+
     clearStorageBtn?.addEventListener("click", () => {
         clearAll();
         applyTheme("dark");
         applyDuration(60);
+        applyDifficulty("easy");
+        applyMode("words");
         refreshSettingsView();
         resetTest();
         showView("settings");
@@ -310,13 +363,12 @@ function bindEvents() {
 }
 
 /* ---------- initialization ---------- */
-
 function init() {
-    // 1. Apply saved preferences before anything renders
     applyTheme(getTheme());
     applyDuration(currentDuration);
+    applyDifficulty(currentDifficulty);
+    applyMode(currentMode);
 
-    // 2. Instantiate modules
     timer = new Timer({
         onTick: handleTick,
         onFinish: handleFinish,
@@ -332,13 +384,13 @@ function init() {
 
     resultsPanel = new ResultsPanel({ resultsEl: resultsView });
 
-    // 3. Bind events and render first passage
     bindEvents();
+    engine.setGenerationOptions(currentDifficulty, currentMode);
     engine.loadPassage();
 
-    // 4. Show home view
+    setControlsPanelOpen(true);
+
     showView("home");
 }
 
-// Run once DOM is ready (module scripts are deferred, so DOM is parsed)
 init();

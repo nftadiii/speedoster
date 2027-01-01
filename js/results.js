@@ -1,16 +1,3 @@
-/**
- * results.js — WPM / accuracy math + results screen rendering.
- *
- * Exports pure calculation functions (testable in isolation) and a
- * ResultsPanel class that owns the #results DOM section.
- *
- * Formulas:
- *   WPM        = (correct / 5) / elapsedMinutes
- *   Gross WPM  = (totalTyped / 5) / elapsedMinutes
- *   Net WPM    = Gross WPM - (incorrect / elapsedMinutes)
- *   Accuracy   = correct / totalTyped * 100
- */
-
 import { getBestWpm, saveBestWpm } from "./storage.js";
 
 /* ---------- pure calculations ---------- */
@@ -29,7 +16,7 @@ export function calcWpm(correct, elapsedSec) {
 /**
  * @param {number} totalTyped
  * @param {number} elapsedSec
- * @returns {number}
+ * @returns {number} Gross WPM = (total chars typed / 5) / minutes
  */
 export function calcGrossWpm(totalTyped, elapsedSec) {
     if (elapsedSec <= 0) return 0;
@@ -38,17 +25,14 @@ export function calcGrossWpm(totalTyped, elapsedSec) {
 }
 
 /**
- * Net WPM deducts incorrect characters at the standard rate.
- * Clamped to >= 0 so it never displays a negative number.
- * @param {number} grossWpm
- * @param {number} incorrect
- * @param {number} elapsedSec
- * @returns {number}
+ * Net WPM = Gross WPM - (incorrect chars / 5) / minutes.
+ * Incorrect is divided by 5 so units match grossWpm (words/min).
+ * Clamped to >= 0.
  */
 export function calcNetWpm(grossWpm, incorrect, elapsedSec) {
     if (elapsedSec <= 0) return 0;
     const minutes = elapsedSec / 60;
-    const net = grossWpm - (incorrect / minutes);
+    const net = grossWpm - (incorrect / 5) / minutes;
     return Math.max(0, net);
 }
 
@@ -58,19 +42,12 @@ export function calcNetWpm(grossWpm, incorrect, elapsedSec) {
  * @returns {number} 0–100
  */
 export function calcAccuracy(correct, totalTyped) {
-    if (totalTyped <= 0) return 100; // nothing typed yet = perfect
+    if (totalTyped <= 0) return 100;
     return Math.min(100, (correct / totalTyped) * 100);
 }
 
 /**
- * Bundles all metrics from raw stats + elapsed time.
- * @param {{correct:number, incorrect:number, totalTyped:number}} stats
- * @param {number} elapsedSec
- * @returns {{
- *   wpm:number, grossWpm:number, netWpm:number,
- *   accuracy:number, correct:number, incorrect:number,
- *   totalTyped:number, elapsedSec:number
- * }}
+ * Bundles all metrics. Headline `wpm` = Net WPM.
  */
 export function buildResult(stats, elapsedSec) {
     const { correct, incorrect, totalTyped } = stats;
@@ -78,14 +55,14 @@ export function buildResult(stats, elapsedSec) {
 
     const grossWpm = calcGrossWpm(totalTyped, elapsed);
     const netWpm = calcNetWpm(grossWpm, incorrect, elapsed);
-    const wpm = calcWpm(correct, elapsed);
+    const wpm = netWpm;
     const accuracy = calcAccuracy(correct, totalTyped);
 
     return {
         wpm: Math.round(wpm),
         grossWpm: Math.round(grossWpm),
         netWpm: Math.round(netWpm),
-        accuracy: Math.round(accuracy * 10) / 10, // one decimal
+        accuracy: Math.round(accuracy * 10) / 10,
         correct,
         incorrect,
         totalTyped,
@@ -96,10 +73,6 @@ export function buildResult(stats, elapsedSec) {
 /* ---------- results panel ---------- */
 
 export class ResultsPanel {
-    /**
-     * @param {Object} options
-     * @param {HTMLElement} options.resultsEl - the #results section
-     */
     constructor({ resultsEl }) {
         if (!resultsEl) throw new Error("ResultsPanel: resultsEl is required");
         this._el = resultsEl;
@@ -119,13 +92,7 @@ export class ResultsPanel {
         }
     }
 
-    /**
-     * Renders the results screen and persists a new personal best if earned.
-     * @param {ReturnType<typeof buildResult>} result
-     * @returns {boolean} true if this run set a new personal best
-     */
     render(result) {
-        // Save PB first so the displayed best reflects this run
         const isNewBest = saveBestWpm(result.wpm);
         const best = getBestWpm();
 
@@ -138,8 +105,6 @@ export class ResultsPanel {
         this._durationEl.textContent = `${Math.round(result.elapsedSec)}s`;
         this._bestEl.textContent = best > 0 ? String(best) : "—";
 
-        // Show or hide the "New Personal Best!" badge.
-        // Only show when a positive WPM was achieved AND it beat the old best.
         if (this._pbBadgeEl) {
             this._pbBadgeEl.hidden = !(isNewBest && result.wpm > 0);
         }
@@ -147,7 +112,6 @@ export class ResultsPanel {
         return isNewBest;
     }
 
-    /** Clears rendered values (used when leaving the results view). */
     clear() {
         this._wpmEl.textContent = "0";
         this._accuracyEl.textContent = "0%";
