@@ -1,3 +1,4 @@
+
 const WORD_POOLS = {
     easy: [
         "the", "and", "for", "are", "but", "not", "you", "all", "can", "had",
@@ -9,8 +10,9 @@ const WORD_POOLS = {
         "just", "over", "take", "only", "come", "some", "what", "when", "with",
         "have", "this", "will", "your", "from", "they", "know", "want", "been",
         "much", "very", "such", "well", "also", "back", "after", "work", "life",
-        "week", "game", "play", "open", "door", "room", "food", "milk", "cake",
+        "week", "game", "play", "open", "door", "room", "food", "milk", "cake"
     ],
+
     medium: [
         "quick", "brown", "jumps", "lazy", "while", "behind", "distant", "hills",
         "gentle", "breeze", "carries", "scent", "quiet", "valley", "birds",
@@ -23,8 +25,9 @@ const WORD_POOLS = {
         "effortless", "grace", "future", "invent", "innovation", "imagine",
         "tirelessly", "reading", "exercise", "body", "transport", "lands",
         "introduce", "unforgettable", "characters", "change", "patience",
-        "virtue", "overlooked", "fastpaced", "meaningful", "achievements",
+        "virtue", "overlooked", "fastpaced", "meaningful", "achievements"
     ],
+
     hard: [
         "programming", "sophistication", "documentation", "valuable", "cleverness",
         "courage", "beginner", "refused", "mastery", "sophisticated",
@@ -36,53 +39,82 @@ const WORD_POOLS = {
         "configuration", "implementation", "authentication", "authorization",
         "serialization", "persistence", "reliability", "scalability", "maintainability",
         "accessibility", "responsiveness", "compatibility", "interoperability",
-        "extraordinary", "simultaneously", "unquestionably", "fundamentally",
-    ],
+        "extraordinary", "simultaneously", "unquestionably", "fundamentally"
+    ]
 };
 
 const SIGNS = [".", ",", "!", "?", ";", ":", "-", "'", '"'];
+
 const NUMBERS = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-    "10", "42", "100", "365", "2024", "3.14", "99", "7", "12", "500",
+    "10", "42", "100", "365", "2024", "3.14", "99", "7", "12", "500"
 ];
 
 const INITIAL_WORDS = 2000;
 const EXTEND_WORDS = 2000;
 const EXTEND_THRESHOLD_WORDS = 200;
 
-function pickRandom(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
+function pickRandom(array) {
+    return array[Math.floor(Math.random() * array.length)];
 }
 
 function generateChunk(pool, useSigns, useNumbers, wordCount) {
     const tokens = [];
+
     for (let i = 0; i < wordCount; i++) {
         let token = pickRandom(pool);
-        if (useNumbers && Math.random() < 0.12) token = pickRandom(NUMBERS);
-        if (useSigns && i < wordCount - 1 && Math.random() < 0.15) token += pickRandom(SIGNS);
+
+        if (useNumbers && Math.random() < 0.12) {
+            token = pickRandom(NUMBERS);
+        }
+
+        if (useSigns && i < wordCount - 1 && Math.random() < 0.15) {
+            token += pickRandom(SIGNS);
+        }
+
         tokens.push(token);
     }
+
     return tokens.join(" ");
 }
 
-export function generatePassage(difficulty, mode, wordCount = INITIAL_WORDS) {
+export function generatePassage(
+    difficulty,
+    mode,
+    wordCount = INITIAL_WORDS
+) {
     const pool = WORD_POOLS[difficulty] || WORD_POOLS.easy;
-    const useSigns = mode === "words+signs" || mode === "words+signs+numbers";
-    const useNumbers = mode === "words+numbers" || mode === "words+signs+numbers";
-    const target = Math.max(1, Math.floor(Number(wordCount) || INITIAL_WORDS));
 
-    let text = generateChunk(pool, useSigns, useNumbers, target);
-    if (text.length > 0 && /^[a-z]/.test(text)) {
-        text = text[0].toUpperCase() + text.slice(1);
+    const useSigns =
+        mode === "words+signs" ||
+        mode === "words+signs+numbers";
+
+    const useNumbers =
+        mode === "words+numbers" ||
+        mode === "words+signs+numbers";
+
+    let passage = generateChunk(
+        pool,
+        useSigns,
+        useNumbers,
+        Math.max(1, Math.floor(Number(wordCount) || INITIAL_WORDS))
+    );
+
+    if (passage.length) {
+        passage = passage[0].toUpperCase() + passage.slice(1);
     }
-    return text;
+
+    return passage;
 }
 
-const WINDOW_BEFORE = 200;
-const WINDOW_AFTER = 900;
-
 export class TypingEngine {
-    constructor({ passageEl, inputEl, onStats, onFirstKey, onComplete }) {
+    constructor({
+        passageEl,
+        inputEl,
+        onStats,
+        onFirstKey,
+        onComplete
+    }) {
         if (!passageEl || !inputEl) {
             throw new Error("TypingEngine: passageEl and inputEl are required");
         }
@@ -90,22 +122,23 @@ export class TypingEngine {
         this._passageEl = passageEl;
         this._inputEl = inputEl;
 
-        this._onStats = typeof onStats === "function" ? onStats : () => { };
-        this._onFirstKey = typeof onFirstKey === "function" ? onFirstKey : () => { };
-        this._onComplete = typeof onComplete === "function" ? onComplete : () => { };
+        this._onStats = onStats || (() => { });
+        this._onFirstKey = onFirstKey || (() => { });
+        this._onComplete = onComplete || (() => { });
 
         this._passage = "";
         this._typed = "";
+
         this._started = false;
         this._locked = false;
-
-        this._winStart = 0;
-        this._winEnd = 0;
-        this._chars = [];
+        this._unlimited = true;
+        this._completed = false;
 
         this._difficulty = "easy";
         this._mode = "words";
-        this._unlimited = true;
+
+        this._chars = [];
+        this._totalSpaces = null;
 
         this._handleInput = this._handleInput.bind(this);
         this._handleKeyDown = this._handleKeyDown.bind(this);
@@ -113,65 +146,81 @@ export class TypingEngine {
         this._inputEl.addEventListener("input", this._handleInput);
         this._inputEl.addEventListener("keydown", this._handleKeyDown);
 
-        // Block manual wheel scroll on the passage window
-        this._passageEl.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+        this._passageEl.addEventListener("click", () => this.focus());
+
+        this._passageEl.addEventListener("wheel", event => {
+            event.preventDefault();
+        }, { passive: false });
     }
 
     setGenerationOptions(difficulty, mode) {
-        if (WORD_POOLS[difficulty]) this._difficulty = difficulty;
-        if (["words", "words+signs", "words+signs+numbers", "words+numbers"].includes(mode)) {
+        if (WORD_POOLS[difficulty]) {
+            this._difficulty = difficulty;
+        }
+
+        const modes = [
+            "words",
+            "words+signs",
+            "words+signs+numbers",
+            "words+numbers"
+        ];
+
+        if (modes.includes(mode)) {
             this._mode = mode;
         }
     }
 
     loadPassage(passage) {
-        if (typeof passage === "string" && passage.length > 0) {
+        if (typeof passage === "string" && passage.length) {
             this._passage = passage;
             this._unlimited = false;
         } else {
-            this._passage = generatePassage(this._difficulty, this._mode, INITIAL_WORDS);
+            this._passage = generatePassage(
+                this._difficulty,
+                this._mode,
+                INITIAL_WORDS
+            );
+
             this._unlimited = true;
         }
 
-        this._typed = "";
-        this._started = false;
-        this._locked = false;
-        this._inputEl.value = "";
-        this._inputEl.disabled = false;
-
-        this._winStart = 0;
-        this._winEnd = 0;
-        this._chars = [];
-
-        this._renderWindow();
+        this._resetState();
+        this._renderPassage();
         this._emitStats();
-        this._passageEl.scrollTop = 0;
     }
 
     reset() {
+        this._resetState();
+        this._renderPassage();
+        this._emitStats();
+    }
+
+    _resetState() {
         this._typed = "";
         this._started = false;
         this._locked = false;
+        this._completed = false;
+
+        this._totalSpaces = null;
+        this._chars = [];
+
         this._inputEl.value = "";
         this._inputEl.disabled = false;
 
-        this._winStart = 0;
-        this._winEnd = 0;
-        this._chars = [];
-
-        this._renderWindow();
-        this._emitStats();
         this._passageEl.scrollTop = 0;
     }
 
     focus() {
-        this._inputEl.focus({ preventScroll: true });
+        if (!this._locked) {
+            this._inputEl.focus({ preventScroll: true });
+        }
     }
 
     lock() {
         this._locked = true;
         this._inputEl.disabled = true;
-        this._renderWindow();
+
+        this._renderPassage();
     }
 
     unlock() {
@@ -181,11 +230,15 @@ export class TypingEngine {
 
     getStats() {
         const { correct, incorrect } = this._countChars();
+
         return {
             correct,
             incorrect,
             totalTyped: this._typed.length,
-            currentIndex: Math.min(this._typed.length, this._passage.length),
+            currentIndex: Math.min(
+                this._typed.length,
+                this._passage.length
+            )
         };
     }
 
@@ -194,11 +247,13 @@ export class TypingEngine {
     }
 
     _useSigns() {
-        return this._mode === "words+signs" || this._mode === "words+signs+numbers";
+        return this._mode === "words+signs" ||
+            this._mode === "words+signs+numbers";
     }
 
     _useNumbers() {
-        return this._mode === "words+numbers" || this._mode === "words+signs+numbers";
+        return this._mode === "words+numbers" ||
+            this._mode === "words+signs+numbers";
     }
 
     _extendPassage() {
@@ -208,136 +263,125 @@ export class TypingEngine {
             this._useNumbers(),
             EXTEND_WORDS
         );
+
         this._passage += " " + chunk;
         this._totalSpaces = null;
-    }
 
-    _remainingWords() {
-        const typedLen = this._typed.length;
-        // Count spaces at/after caret — cheap check every keystroke.
-        // Cached total spaces updated on passage load/extend.
-        if (this._totalSpaces == null) {
-            this._totalSpaces = this._countSpacesUpTo(this._passage.length);
-        }
-        const typedSpaces = this._countSpacesUpTo(typedLen);
-        return this._totalSpaces - typedSpaces;
+        this._renderPassage();
     }
 
     _countSpacesUpTo(index) {
         let count = 0;
-        const limit = Math.min(index, this._passage.length);
-        for (let i = 0; i < limit; i++) {
+
+        for (let i = 0; i < Math.min(index, this._passage.length); i++) {
             if (this._passage[i] === " ") count++;
         }
+
         return count;
     }
 
-
-    _renderWindow() {
-        const caret = this._typed.length;
-        const len = this._passage.length;
-
-        let start = Math.max(0, caret - WINDOW_BEFORE);
-        let end = Math.min(len, caret + WINDOW_AFTER);
-
-        if (end - start < WINDOW_BEFORE + WINDOW_AFTER) {
-            start = Math.max(0, end - (WINDOW_BEFORE + WINDOW_AFTER));
+    _remainingWords() {
+        if (this._totalSpaces === null) {
+            this._totalSpaces = this._countSpacesUpTo(this._passage.length);
         }
 
-        this._winStart = start;
-        this._winEnd = end;
+        return this._totalSpaces -
+            this._countSpacesUpTo(this._typed.length);
+    }
 
+    _classFor(index) {
+        let className = "char";
+
+        if (index < this._typed.length) {
+            className += this._typed[index] === this._passage[index]
+                ? " char--correct"
+                : " char--incorrect";
+        } else if (index === this._typed.length && !this._locked) {
+            className += " char--current";
+        }
+
+        return className;
+    }
+
+    _renderPassage() {
         const fragment = document.createDocumentFragment();
-        const chars = new Array(end - start);
+        const chars = [];
 
-        for (let i = start; i < end; i++) {
-            const ch = this._passage[i];
+        for (let i = 0; i < this._passage.length; i++) {
             const span = document.createElement("span");
+
             span.className = this._classFor(i);
-            span.textContent = ch === " " ? "\u00A0" : ch;
+            span.textContent = this._passage[i] === " "
+                ? "\u00A0"
+                : this._passage[i];
+
             fragment.appendChild(span);
-            chars[i - start] = span;
+            chars.push(span);
         }
 
-        this._passageEl.textContent = "";
-        this._passageEl.appendChild(fragment);
+        this._passageEl.replaceChildren(fragment);
         this._chars = chars;
 
-        // Sync scroll immediately using offsetTop — no rAF, no scrollTop reset
         this._scrollCaretIntoView();
     }
-    _classFor(i) {
-        const typed = this._typed;
-        const passage = this._passage;
-        let cls = "char";
-        if (i < typed.length) {
-            cls += typed[i] === passage[i] ? " char--correct" : " char--incorrect";
-        } else if (i === typed.length && !this._locked) {
-            cls += " char--current";
-        }
-        return cls;
-    }
 
-    _updateChangedChars(prevTypedLen) {
-        const caret = this._typed.length;
-        const start = this._winStart;
+    _updateCharacters(previousTyped) {
+        const currentTyped = this._typed;
+        const maxLength = Math.max(previousTyped.length, currentTyped.length);
 
-        if (prevTypedLen !== caret) {
-            const oldIdx = prevTypedLen - start;
-            if (oldIdx >= 0 && oldIdx < this._chars.length) {
-                this._chars[oldIdx].className = this._classFor(prevTypedLen);
+        for (let i = 0; i < maxLength; i++) {
+            if (previousTyped[i] !== currentTyped[i]) {
+                const char = this._chars[i];
+
+                if (char) {
+                    char.className = this._classFor(i);
+                }
             }
         }
 
-        const lo = Math.min(prevTypedLen, caret);
-        const hi = Math.max(prevTypedLen, caret);
-        for (let i = lo; i < hi; i++) {
-            const idx = i - start;
-            if (idx >= 0 && idx < this._chars.length) {
-                this._chars[idx].className = this._classFor(i);
-            }
+        const oldCaret = previousTyped.length;
+        const newCaret = currentTyped.length;
+
+        if (this._chars[oldCaret]) {
+            this._chars[oldCaret].className = this._classFor(oldCaret);
         }
 
-        const newIdx = caret - start;
-        if (newIdx >= 0 && newIdx < this._chars.length) {
-            this._chars[newIdx].className = this._classFor(caret);
+        if (this._chars[newCaret]) {
+            this._chars[newCaret].className = this._classFor(newCaret);
         }
     }
+
     _scrollCaretIntoView() {
-        const caret = this._typed.length;
-        const idx = caret - this._winStart;
-        const el = this._chars[idx];
+        const caret = this._chars[this._typed.length];
 
-        if (!el) return;
+        if (!caret) return;
 
         const container = this._passageEl;
-        const charTop = el.offsetTop;
-        const charBottom = charTop + el.offsetHeight;
+        const containerRect = container.getBoundingClientRect();
+        const caretRect = caret.getBoundingClientRect();
 
-        const viewTop = container.scrollTop;
-        const viewBottom = viewTop + container.clientHeight;
+        const lineHeight =
+            parseFloat(getComputedStyle(container).lineHeight) || 30;
 
-        if (charBottom > viewBottom) {
-            container.scrollTop = charBottom - container.clientHeight;
-        } else if (charTop < viewTop) {
-            container.scrollTop = charTop;
+        // Keep the current line visible inside the three-line window.
+        if (caretRect.bottom > containerRect.bottom - 2) {
+            container.scrollTop += lineHeight;
+        } else if (caretRect.top < containerRect.top) {
+            container.scrollTop -= lineHeight;
         }
     }
 
     _handleInput() {
         if (this._locked) return;
 
-        if (this._unlimited && this._remainingWords() < EXTEND_THRESHOLD_WORDS) {
-            this._extendPassage();
-        }
-
         let value = this._inputEl.value;
+
         if (value.length > this._passage.length) {
             value = value.slice(0, this._passage.length);
             this._inputEl.value = value;
         }
 
-        const prevLen = this._typed.length;
+        const previousTyped = this._typed;
         this._typed = value;
 
         if (!this._started && this._typed.length > 0) {
@@ -345,26 +389,38 @@ export class TypingEngine {
             this._onFirstKey();
         }
 
-        const caret = this._typed.length;
-        const nearStart = caret - this._winStart < 50 && this._winStart > 0;
-        const nearEnd = this._winEnd - caret < 50 && this._winEnd < this._passage.length;
-
-        if (nearStart || nearEnd) {
-            this._renderWindow();
-        } else {
-            this._updateChangedChars(prevLen);
-            this._scrollCaretIntoView();
+        if (
+            this._unlimited &&
+            this._remainingWords() < EXTEND_THRESHOLD_WORDS
+        ) {
+            this._extendPassage();
         }
+
+        this._updateCharacters(previousTyped);
+        this._scrollCaretIntoView();
 
         this._emitStats();
 
-        if (!this._unlimited && this._typed.length === this._passage.length) {
+        if (
+            !this._unlimited &&
+            this._typed.length === this._passage.length &&
+            !this._completed
+        ) {
+            this._completed = true;
             this._onComplete();
         }
     }
 
     _handleKeyDown(event) {
-        if (event.key === "Tab") return;
+        if (this._locked) {
+            event.preventDefault();
+            return;
+        }
+
+        if (event.key === "Tab") {
+            event.preventDefault();
+        }
+
         if (event.key === "Backspace" && this._typed.length === 0) {
             event.preventDefault();
         }
@@ -373,22 +429,19 @@ export class TypingEngine {
     _countChars() {
         let correct = 0;
         let incorrect = 0;
-        const typed = this._typed;
-        const passage = this._passage;
-        for (let i = 0; i < typed.length; i++) {
-            if (typed[i] === passage[i]) correct++;
-            else incorrect++;
+
+        for (let i = 0; i < this._typed.length; i++) {
+            if (this._typed[i] === this._passage[i]) {
+                correct++;
+            } else {
+                incorrect++;
+            }
         }
+
         return { correct, incorrect };
     }
 
     _emitStats() {
-        const { correct, incorrect } = this._countChars();
-        this._onStats({
-            correct,
-            incorrect,
-            totalTyped: this._typed.length,
-            currentIndex: Math.min(this._typed.length, this._passage.length),
-        });
+        this._onStats(this.getStats());
     }
 }

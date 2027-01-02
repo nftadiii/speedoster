@@ -162,6 +162,7 @@ function showView(name) {
 }
 
 /* ---------- test lifecycle ---------- */
+
 function resetTest() {
     timer?.reset();
     resultsPanel?.clear();
@@ -178,18 +179,24 @@ function resetTest() {
     engine?.focus();
 }
 
-function finishTest() {
-    if (!timer || !engine) return;
 
-    const elapsedSec = timer.isFinished ? timer.getElapsed() : timer.stop();
+function finishTest() {
+    if (!timer || !engine || !homeView || homeView.hidden) return;
+
+    const elapsedSec = timer.isFinished
+        ? timer.getElapsed()
+        : timer.stop();
+
     const stats = engine.getStats();
     const result = buildResult(stats, elapsedSec);
 
-    timer?.reset();
     engine.lock();
+    timer.reset();
+
     resultsPanel.render(result);
     showView("results");
 }
+
 
 /* ---------- timer callbacks ---------- */
 function handleTick(remainingSec, elapsedSec) {
@@ -198,12 +205,8 @@ function handleTick(remainingSec, elapsedSec) {
     updateLiveStats(stats, elapsedSec);
 }
 
-function handleFinish(elapsedSec) {
-    finalizeTest(elapsedSec);
-
-    engine.lock();
-    resultsPanel.render(result);
-    showView("results");
+function handleFinish() {
+    finishTest();
 }
 
 /* ---------- engine callbacks ---------- */
@@ -212,8 +215,7 @@ function handleFirstKey() {
 }
 
 function handleComplete() {
-    const elapsed = timer?.isRunning ? timer.stop() : (timer?.getElapsed() ?? 0);
-    finalizeTest(elapsed);
+    finishTest();
 }
 
 function handleStats(stats) {
