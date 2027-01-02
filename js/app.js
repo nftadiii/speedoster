@@ -112,22 +112,20 @@ function applyMode(mode) {
 
 /* ---------- live stats display ---------- */
 function updateLiveStats(stats, elapsedSec) {
+    const acc = stats.totalTyped > 0
+        ? Math.round(calcAccuracy(stats.correct, stats.totalTyped))
+        : 100;
+
+    if (statAccuracyEl) statAccuracyEl.textContent = `${acc}%`;
+
     if (elapsedSec < 2) {
         if (statWpmEl) statWpmEl.textContent = "0";
-        if (statAccuracyEl) {
-            const acc = Math.round(calcAccuracy(stats.correct, stats.totalTyped));
-            statAccuracyEl.textContent = `${acc}%`;
-        }
         return;
     }
 
     const wpm = Math.round(calcWpm(stats.correct, elapsedSec));
-    const acc = Math.round(calcAccuracy(stats.correct, stats.totalTyped));
-
     if (statWpmEl) statWpmEl.textContent = String(wpm);
-    if (statAccuracyEl) statAccuracyEl.textContent = `${acc}%`;
 }
-
 /* ---------- controls panel ---------- */
 function setControlsPanelOpen(open) {
     if (!controlsPanel || !controlsToggle) return;
@@ -183,12 +181,12 @@ function resetTest() {
 
 function finishTest() {
     if (!timer || !engine) return;
-    if (timer.isFinished === false && timer.isRunning === false) return;
 
     const elapsedSec = timer.isFinished ? timer.getElapsed() : timer.stop();
     const stats = engine.getStats();
     const result = buildResult(stats, elapsedSec);
 
+    timer?.reset();
     engine.lock();
     resultsPanel.render(result);
     showView("results");
@@ -202,8 +200,7 @@ function handleTick(remainingSec, elapsedSec) {
 }
 
 function handleFinish(elapsedSec) {
-    const stats = engine.getStats();
-    const result = buildResult(stats, elapsedSec);
+    finalizeTest(elapsedSec);
 
     engine.lock();
     resultsPanel.render(result);
@@ -216,8 +213,8 @@ function handleFirstKey() {
 }
 
 function handleComplete() {
-    if (timer && timer.isRunning) timer.stop();
-    finishTest();
+    const elapsed = timer?.isRunning ? timer.stop() : (timer?.getElapsed() ?? 0);
+    finalizeTest(elapsed);
 }
 
 function handleStats(stats) {

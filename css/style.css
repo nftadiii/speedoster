@@ -66,7 +66,6 @@ a {
     --accent-soft: rgba(226, 183, 20, 0.12);
     --correct: #d1d0c5;
     --incorrect: #ca4754;
-    --incorrect-bg: transparent;
     --current: #e2b714;
     --caret: #e2b714;
 
@@ -106,6 +105,7 @@ a {
 }
 
 /* Smooth color crossfade on themed surfaces */
+
 .navbar,
 .footer,
 .passage,
@@ -121,7 +121,12 @@ a {
 .view__text,
 .stat__label,
 .result-card__label,
-.settings__label {
+.settings__label,
+.navbar__link,
+.menu-toggle,
+.menu-toggle__bar,
+.theme-toggle__track,
+.char {
     transition:
         background-color var(--theme-ease),
         border-color var(--theme-ease),
@@ -336,7 +341,7 @@ a {
 }
 
 .controls-panel.is-open {
-    max-height: 400px;
+    max-height: 600px;
     opacity: 1;
     margin-bottom: 1.75rem;
 }
@@ -507,6 +512,7 @@ a {
 
     /* Fixed-height teleprompter window: 4 full lines visible */
     height: calc(1.65rem * 1.8 * 4);
+    scroll-behavior: auto;
 
     /* overflow-y: auto lets JS scrollTop work */
     overflow-y: auto;
@@ -540,7 +546,7 @@ a {
 .char--incorrect {
     color: var(--incorrect);
     background: transparent;
-    border-bottom: 2px solid var(--incorrect);
+    box-shadow: inset 0 -2px 0 var(--incorrect);
     border-radius: 0;
 }
 
@@ -574,7 +580,7 @@ a {
 
 .char--space.char--incorrect {
     background: transparent;
-    border-bottom: 2px solid var(--incorrect);
+    border-bottom: inset 0 -2px 0 var(--incorrect);
     border-radius: 0;
 }
 
@@ -945,7 +951,7 @@ a {
 .navbar__links {
     position: absolute;
     top: 100%;
-    right: 1.25rem;
+    right: 1rem;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -968,6 +974,12 @@ a {
         opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
         padding 0.35s cubic-bezier(0.4, 0, 0.2, 1),
         transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+
+    @media (max-width: 700px) {
+        .navbar__links {
+            right: 1rem;
+        }
+    }
 }
 
 .navbar__links.is-open {

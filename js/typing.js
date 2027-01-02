@@ -32,13 +32,11 @@ const WORD_POOLS = {
     ],
     hard: [
         "programming", "sophistication", "documentation", "valuable", "cleverness",
-        "courage", "beginner", "refused", "mastery", "mysterious", "flourish",
-        "sophisticated", "disappears", "opportunity", "challenge", "capabilities",
-        "countless", "universe", "wondering", "curiosity", "remarkable",
-        "compounds", "universal", "effortless", "innovation", "tirelessly",
-        "transport", "unforgettable", "patience", "overlooked", "achievements",
-        "architecture", "complexity", "abstraction", "encapsulation", "polymorphism",
-        "inheritance", "asynchronous", "synchronization", "concurrency", "algorithm",
+        "courage", "beginner", "refused", "mastery", "sophisticated",
+        "disappears", "opportunity", "challenge", "capabilities", "countless",
+        "universe", "wondering", "curiosity", "architecture", "complexity",
+        "abstraction", "encapsulation", "polymorphism", "inheritance",
+        "asynchronous", "synchronization", "concurrency", "algorithm",
         "optimization", "refactoring", "debugging", "deployment", "infrastructure",
         "configuration", "implementation", "authentication", "authorization",
         "serialization", "persistence", "reliability", "scalability", "maintainability",
@@ -196,15 +194,6 @@ export class TypingEngine {
         };
     }
 
-    getPassage() {
-        return this._passage;
-    }
-
-    destroy() {
-        this._inputEl.removeEventListener("input", this._handleInput);
-        this._inputEl.removeEventListener("keydown", this._handleKeyDown);
-    }
-
     _pool() {
         return WORD_POOLS[this._difficulty] || WORD_POOLS.easy;
     }
@@ -225,13 +214,25 @@ export class TypingEngine {
             EXTEND_WORDS
         );
         this._passage += " " + chunk;
+        this._totalSpaces = null;
     }
 
     _remainingWords() {
-        const rest = this._passage.slice(this._typed.length);
+        const typedLen = this._typed.length;
+        // Count spaces at/after caret — cheap check every keystroke.
+        // Cached total spaces updated on passage load/extend.
+        if (this._totalSpaces == null) {
+            this._totalSpaces = this._countSpacesUpTo(this._passage.length);
+        }
+        const typedSpaces = this._countSpacesUpTo(typedLen);
+        return this._totalSpaces - typedSpaces;
+    }
+
+    _countSpacesUpTo(index) {
         let count = 0;
-        for (let i = 0; i < rest.length; i++) {
-            if (rest[i] === " ") count++;
+        const limit = Math.min(index, this._passage.length);
+        for (let i = 0; i < limit; i++) {
+            if (this._passage[i] === " ") count++;
         }
         return count;
     }

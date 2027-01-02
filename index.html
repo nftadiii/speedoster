@@ -7,8 +7,24 @@
     <meta name="description" content="Speedoster — a minimalist typing speed test. Measure your WPM and accuracy.">
     <title>Speedoster — Typing Speed Test</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600;700&display=swap">
+
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="stylesheet" href="css/style.css">
+
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("speedoster:theme");
+                document.documentElement.setAttribute(
+                    "data-theme",
+                    t === "light" ? "light" : "dark"
+                );
+            } catch (e) { /* ignore */ }
+        })();
+    </script>
 </head>
 
 <body>
@@ -17,7 +33,7 @@
         use a computer with a physical keyboard.
     </div>
 
-    <!-- ============ NAVBAR ============ -->
+    <!-- NAVBAR -->
     <header class="navbar">
         <nav class="navbar__inner" aria-label="Main navigation">
             <a class="navbar__logo" href="#home" aria-label="Speedoster home">
@@ -48,7 +64,7 @@
         </nav>
     </header>
 
-    <!-- ============ MAIN ============ -->
+    <!--  MAIN -->
     <main id="main">
 
         <!-- ---------- HOME / TYPING VIEW ---------- -->
@@ -121,11 +137,11 @@
 
             <!-- Typing area -->
             <div class="typing-area">
-                <div id="passage" class="passage" role="textbox" aria-readonly="true"
+                <div id="passage" class="passage" aria-readonly="true"
                     aria-label="Typing passage. Start typing to begin the test." tabindex="0"></div>
 
-                <input type="text" id="typing-input" class="typing-input" aria-label="Typing input" autocomplete="off"
-                    autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text">
+                <textarea id="typing-input" class="typing-input" aria-label="Typing input" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"></textarea>
             </div>
 
             <p class="hint hint--desktop" id="typing-hint">
@@ -136,8 +152,8 @@
             </p>
         </section>
 
-        <!-- ---------- RESULTS VIEW ---------- -->
-        <section id="results" class="view" aria-labelledby="results-heading" hidden>
+        <!-- RESULTS VIEW  -->
+        <section id="results" class="view" aria-labelledby="results-heading" aria-live="polite" hidden>
             <h2 id="results-heading" class="results__title">Test Complete</h2>
 
             <div class="results__grid">
@@ -189,7 +205,7 @@
             </div>
         </section>
 
-        <!-- ---------- ABOUT VIEW ---------- -->
+        <!-- ABOUT VIEW -->
         <section id="about" class="view" aria-labelledby="about-heading" hidden>
             <h2 id="about-heading" class="view__title">About Speedoster</h2>
             <p class="view__text">
@@ -205,7 +221,7 @@
             </p>
         </section>
 
-        <!-- ---------- SETTINGS VIEW ---------- -->
+        <!-- SETTINGS VIEW -->
         <section id="settings" class="view" aria-labelledby="settings-heading" hidden>
             <h2 id="settings-heading" class="view__title">Settings</h2>
 

@@ -58,6 +58,7 @@ export class Timer {
 
     getElapsed() {
         if (this._startTime === 0) return 0;
+        if (this._finished) return this._durationSec;
         const elapsed = (performance.now() - this._startTime) / 1000;
         return Math.min(elapsed, this._durationSec);
     }
