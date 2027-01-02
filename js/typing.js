@@ -1,8 +1,3 @@
-/**
- * typing.js — Typing engine for Speedoster.
- * 2000+ word passages, virtualized DOM, teleprompter auto-scroll, no lag.
- */
-
 const WORD_POOLS = {
     easy: [
         "the", "and", "for", "are", "but", "not", "you", "all", "can", "had",
@@ -237,6 +232,7 @@ export class TypingEngine {
         return count;
     }
 
+
     _renderWindow() {
         const caret = this._typed.length;
         const len = this._passage.length;
@@ -250,9 +246,6 @@ export class TypingEngine {
 
         this._winStart = start;
         this._winEnd = end;
-
-        // Reset scroll BEFORE rebuilding to prevent stale scrollTop clamping
-        this._passageEl.scrollTop = 0;
 
         const fragment = document.createDocumentFragment();
         const chars = new Array(end - start);
@@ -270,10 +263,9 @@ export class TypingEngine {
         this._passageEl.appendChild(fragment);
         this._chars = chars;
 
-        // Wait for layout so offsetTop reflects the new DOM
-        requestAnimationFrame(() => this._scrollCaretIntoView());
+        // Sync scroll immediately using offsetTop — no rAF, no scrollTop reset
+        this._scrollCaretIntoView();
     }
-
     _classFor(i) {
         const typed = this._typed;
         const passage = this._passage;
@@ -311,7 +303,6 @@ export class TypingEngine {
             this._chars[newIdx].className = this._classFor(caret);
         }
     }
-
     _scrollCaretIntoView() {
         const caret = this._typed.length;
         const idx = caret - this._winStart;
@@ -320,19 +311,16 @@ export class TypingEngine {
         if (!el) return;
 
         const container = this._passageEl;
-        const charRect = el.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
+        const charTop = el.offsetTop;
+        const charBottom = charTop + el.offsetHeight;
 
-        const lineHeight = charRect.height || 30;
-        const buffer = lineHeight * 2;
+        const viewTop = container.scrollTop;
+        const viewBottom = viewTop + container.clientHeight;
 
-        const topLimit = containerRect.top + buffer;
-        const bottomLimit = containerRect.bottom - buffer;
-
-        if (charRect.bottom > bottomLimit) {
-            container.scrollTop += charRect.bottom - bottomLimit;
-        } else if (charRect.top < topLimit) {
-            container.scrollTop -= topLimit - charRect.top;
+        if (charBottom > viewBottom) {
+            container.scrollTop = charBottom - container.clientHeight;
+        } else if (charTop < viewTop) {
+            container.scrollTop = charTop;
         }
     }
 

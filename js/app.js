@@ -10,7 +10,6 @@ import { TypingEngine } from "./typing.js";
 import { Timer } from "./timer.js";
 import { buildResult, ResultsPanel, calcWpm, calcAccuracy } from "./results.js";
 
-/* ---------- DOM references ---------- */
 const $ = (sel) => document.querySelector(sel);
 
 const homeView = $("#home");
