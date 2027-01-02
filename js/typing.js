@@ -50,9 +50,10 @@ const NUMBERS = [
     "10", "42", "100", "365", "2024", "3.14", "99", "7", "12", "500"
 ];
 
-const INITIAL_WORDS = 2000;
-const EXTEND_WORDS = 2000;
-const EXTEND_THRESHOLD_WORDS = 200;
+// Smaller initial passage means fewer DOM elements.
+const INITIAL_WORDS = 600;
+const EXTEND_WORDS = 500;
+const EXTEND_THRESHOLD_WORDS = 100;
 
 function pickRandom(array) {
     return array[Math.floor(Math.random() * array.length)];
@@ -116,7 +117,9 @@ export class TypingEngine {
         onComplete
     }) {
         if (!passageEl || !inputEl) {
-            throw new Error("TypingEngine: passageEl and inputEl are required");
+            throw new Error(
+                "TypingEngine: passageEl and inputEl are required"
+            );
         }
 
         this._passageEl = passageEl;
@@ -138,7 +141,12 @@ export class TypingEngine {
         this._mode = "words";
 
         this._chars = [];
-        this._totalSpaces = null;
+
+        // Positions of spaces, used for fast word counting.
+        this._spacePositions = [];
+
+        // Prevent multiple animation-frame scroll operations.
+        this._scrollScheduled = false;
 
         this._handleInput = this._handleInput.bind(this);
         this._handleKeyDown = this._handleKeyDown.bind(this);
@@ -147,10 +155,6 @@ export class TypingEngine {
         this._inputEl.addEventListener("keydown", this._handleKeyDown);
 
         this._passageEl.addEventListener("click", () => this.focus());
-
-        this._passageEl.addEventListener("wheel", event => {
-            event.preventDefault();
-        }, { passive: false });
     }
 
     setGenerationOptions(difficulty, mode) {
@@ -185,6 +189,7 @@ export class TypingEngine {
         }
 
         this._resetState();
+        this._rebuildSpacePositions();
         this._renderPassage();
         this._emitStats();
     }
@@ -197,12 +202,15 @@ export class TypingEngine {
 
     _resetState() {
         this._typed = "";
+
         this._started = false;
         this._locked = false;
         this._completed = false;
 
-        this._totalSpaces = null;
         this._chars = [];
+        this._spacePositions = [];
+
+        this._scrollScheduled = false;
 
         this._inputEl.value = "";
         this._inputEl.disabled = false;
@@ -247,16 +255,59 @@ export class TypingEngine {
     }
 
     _useSigns() {
-        return this._mode === "words+signs" ||
-            this._mode === "words+signs+numbers";
+        return (
+            this._mode === "words+signs" ||
+            this._mode === "words+signs+numbers"
+        );
     }
 
     _useNumbers() {
-        return this._mode === "words+numbers" ||
-            this._mode === "words+signs+numbers";
+        return (
+            this._mode === "words+numbers" ||
+            this._mode === "words+signs+numbers"
+        );
+    }
+
+    // Build the space index once instead of scanning the passage
+    // from the beginning on every keystroke.
+    _rebuildSpacePositions() {
+        this._spacePositions = [];
+
+        for (let i = 0; i < this._passage.length; i++) {
+            if (this._passage[i] === " ") {
+                this._spacePositions.push(i);
+            }
+        }
+    }
+
+    // Binary search: count spaces before a given character index.
+    _countSpacesUpTo(index) {
+        let low = 0;
+        let high = this._spacePositions.length;
+
+        while (low < high) {
+            const mid = (low + high) >>> 1;
+
+            if (this._spacePositions[mid] < index) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+
+        return low;
+    }
+
+    _remainingWords() {
+        return (
+            this._spacePositions.length -
+            this._countSpacesUpTo(this._typed.length)
+        );
     }
 
     _extendPassage() {
+        const oldLength = this._passage.length;
+
         const chunk = generateChunk(
             this._pool(),
             this._useSigns(),
@@ -264,111 +315,138 @@ export class TypingEngine {
             EXTEND_WORDS
         );
 
+        // Add the separator between the old and new passage.
         this._passage += " " + chunk;
-        this._totalSpaces = null;
 
-        this._renderPassage();
-    }
+        this._spacePositions.push(oldLength);
 
-    _countSpacesUpTo(index) {
-        let count = 0;
-
-        for (let i = 0; i < Math.min(index, this._passage.length); i++) {
-            if (this._passage[i] === " ") count++;
+        // Record the new spaces only.
+        for (let i = 0; i < chunk.length; i++) {
+            if (chunk[i] === " ") {
+                this._spacePositions.push(oldLength + 1 + i);
+            }
         }
 
-        return count;
-    }
-
-    _remainingWords() {
-        if (this._totalSpaces === null) {
-            this._totalSpaces = this._countSpacesUpTo(this._passage.length);
-        }
-
-        return this._totalSpaces -
-            this._countSpacesUpTo(this._typed.length);
+        // Append only new spans. Do not recreate existing spans.
+        this._appendCharacters(oldLength);
     }
 
     _classFor(index) {
         let className = "char";
 
         if (index < this._typed.length) {
-            className += this._typed[index] === this._passage[index]
-                ? " char--correct"
-                : " char--incorrect";
-        } else if (index === this._typed.length && !this._locked) {
+            className +=
+                this._typed[index] === this._passage[index]
+                    ? " char--correct"
+                    : " char--incorrect";
+        } else if (
+            index === this._typed.length &&
+            !this._locked
+        ) {
             className += " char--current";
         }
 
         return className;
     }
 
-    _renderPassage() {
+    // Create spans for a specific range.
+    _appendCharacters(startIndex) {
         const fragment = document.createDocumentFragment();
-        const chars = [];
 
-        for (let i = 0; i < this._passage.length; i++) {
+        for (let i = startIndex; i < this._passage.length; i++) {
             const span = document.createElement("span");
 
             span.className = this._classFor(i);
-            span.textContent = this._passage[i] === " "
-                ? "\u00A0"
-                : this._passage[i];
+
+            span.textContent =
+                this._passage[i] === " "
+                    ? "\u00A0"
+                    : this._passage[i];
 
             fragment.appendChild(span);
-            chars.push(span);
+            this._chars.push(span);
         }
 
-        this._passageEl.replaceChildren(fragment);
-        this._chars = chars;
-
-        this._scrollCaretIntoView();
+        this._passageEl.appendChild(fragment);
     }
 
+    _renderPassage() {
+        this._chars = [];
+        this._passageEl.replaceChildren();
+
+        this._appendCharacters(0);
+        this._scheduleScroll();
+    }
+
+    // Update only characters that have actually changed.
     _updateCharacters(previousTyped) {
         const currentTyped = this._typed;
-        const maxLength = Math.max(previousTyped.length, currentTyped.length);
 
-        for (let i = 0; i < maxLength; i++) {
-            if (previousTyped[i] !== currentTyped[i]) {
-                const char = this._chars[i];
+        let start = 0;
 
-                if (char) {
-                    char.className = this._classFor(i);
-                }
+        while (
+            start < previousTyped.length &&
+            start < currentTyped.length &&
+            previousTyped[start] === currentTyped[start]
+        ) {
+            start++;
+        }
+
+        let oldEnd = previousTyped.length;
+        let newEnd = currentTyped.length;
+
+        while (
+            oldEnd > start &&
+            newEnd > start &&
+            previousTyped[oldEnd - 1] === currentTyped[newEnd - 1]
+        ) {
+            oldEnd--;
+            newEnd--;
+        }
+
+        for (let i = start; i < newEnd; i++) {
+            if (this._chars[i]) {
+                this._chars[i].className = this._classFor(i);
             }
         }
 
-        const oldCaret = previousTyped.length;
-        const newCaret = currentTyped.length;
-
-        if (this._chars[oldCaret]) {
-            this._chars[oldCaret].className = this._classFor(oldCaret);
+        // Remove the old caret.
+        if (this._chars[oldEnd]) {
+            this._chars[oldEnd].className = this._classFor(oldEnd);
         }
 
-        if (this._chars[newCaret]) {
-            this._chars[newCaret].className = this._classFor(newCaret);
+        // Add the new caret.
+        if (this._chars[newEnd]) {
+            this._chars[newEnd].className = this._classFor(newEnd);
         }
     }
 
-    _scrollCaretIntoView() {
-        const caret = this._chars[this._typed.length];
+    // Scroll at most once per animation frame.
+    _scheduleScroll() {
+        if (this._scrollScheduled) return;
 
-        if (!caret) return;
+        this._scrollScheduled = true;
 
-        const container = this._passageEl;
-        const containerRect = container.getBoundingClientRect();
-        const caretRect = caret.getBoundingClientRect();
+        requestAnimationFrame(() => {
+            this._scrollScheduled = false;
 
-        const lineHeight =
-            parseFloat(getComputedStyle(container).lineHeight) || 30;
+            const caret = this._chars[this._typed.length];
 
-        // Keep the current line visible inside the three-line window.
-        if (caretRect.bottom > containerRect.bottom - 2) {
-            container.scrollTop += lineHeight;
-        } else if (caretRect.top < containerRect.top) {
-            container.scrollTop -= lineHeight;
-        }
+            if (!caret) return;
+
+            const container = this._passageEl;
+
+            const containerRect = container.getBoundingClientRect();
+            const caretRect = caret.getBoundingClientRect();
+
+            const margin = 4;
+
+            if (caretRect.bottom > containerRect.bottom - margin) {
+                container.scrollTop += caretRect.height || 30;
+            } else if (caretRect.top < containerRect.top + margin) {
+                container.scrollTop -= caretRect.height || 30;
+            }
+        });
     }
 
     _handleInput() {
@@ -382,6 +460,7 @@ export class TypingEngine {
         }
 
         const previousTyped = this._typed;
+
         this._typed = value;
 
         if (!this._started && this._typed.length > 0) {
@@ -389,6 +468,7 @@ export class TypingEngine {
             this._onFirstKey();
         }
 
+        // Extend before reaching the end of the passage.
         if (
             this._unlimited &&
             this._remainingWords() < EXTEND_THRESHOLD_WORDS
@@ -397,7 +477,8 @@ export class TypingEngine {
         }
 
         this._updateCharacters(previousTyped);
-        this._scrollCaretIntoView();
+
+        this._scheduleScroll();
 
         this._emitStats();
 
@@ -421,7 +502,10 @@ export class TypingEngine {
             event.preventDefault();
         }
 
-        if (event.key === "Backspace" && this._typed.length === 0) {
+        if (
+            event.key === "Backspace" &&
+            this._typed.length === 0
+        ) {
             event.preventDefault();
         }
     }
